@@ -1,0 +1,39 @@
+{
+  "name": "exitseal",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ExitSeal — Zero-Trust Employee Offboarding Automation Platform",
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "dev": "tsx scripts/dev-stack.ts",
+    "dev:web": "pnpm --filter @exitseal/web dev",
+    "dev:worker": "pnpm --filter @exitseal/worker dev",
+    "db:local": "tsx packages/db/src/local-pg-server.ts",
+    "db:push": "pnpm --filter @exitseal/db push",
+    "db:migrate": "pnpm --filter @exitseal/db migrate",
+    "db:bootstrap": "pnpm --filter @exitseal/db bootstrap",
+    "db:seed": "pnpm --filter @exitseal/db seed",
+    "sandbox": "tsx packages/connectors/src/sandbox/server.ts",
+    "build": "pnpm --filter @exitseal/web build",
+    "build:all": "pnpm -r build",
+    "start:web": "pnpm --filter @exitseal/web start",
+    "start:worker": "pnpm --filter @exitseal/worker start",
+    "typecheck": "pnpm -r typecheck",
+    "test": "vitest run",
+    "cli": "tsx packages/cli/src/index.ts"
+  },
+  "devDependencies": {
+    "@exitseal/connectors": "workspace:*",
+    "@exitseal/crypto": "workspace:*",
+    "@exitseal/db": "workspace:*",
+    "@exitseal/workflow": "workspace:*",
+    "@types/node": "^22.15.0",
+    "drizzle-orm": "^0.45.4",
+    "tsx": "^4.23.18",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.4"
+  }
+}
