@@ -2,59 +2,49 @@
 
 **ExitSeal** is a lightweight, production-grade, multi-tenant employee exit and lifecycle automation platform built to eliminate orphaned accounts, automate data handoffs, discover shadow SaaS and OAuth grants, enforce dual-control safeguards, manage endpoint MDM lock/wipe and legal holds, and emit cryptographically verifiable audit trails.
 
-Works out of the box with standard **`node` + `npm` + `npx`** — no `pnpm` or extra package manager required.
-
-## Two Runtime Modes (Same Codebase)
-
-1. **1-Process Mode (CloudPanel / Shared Node.js Hosting — No Redis, No Docker)**
-   - Runs as a single Node.js app (`npm start` or `node apps/web/.next/standalone/apps/web/server.js`) with an embedded background queue & sweeper inside the web server.
-   - Needs only **Node 22 + 1 PostgreSQL database** (local Postgres or external Neon/Supabase).
-2. **Distributed 2-Process Mode (High-Scale SaaS / VPS / Docker)**
-   - Runs `exitseal-web` + `exitseal-worker` backed by **Redis 7 + BullMQ** whenever `REDIS_URL` is configured.
+Works natively with standard **`node` + `npm` + `npx`** — no `pnpm` or external setup scripts needed.
 
 ---
 
-## Option A: CloudPanel / Shared Node.js Hosting (Standard `npm` — No Docker, No Redis)
+## WordPress-Style Browser Setup (CloudPanel / Shared Hosting / VPS)
 
-1. Create a **Node.js 22** site in CloudPanel (or cPanel Node.js App) and get a PostgreSQL `DATABASE_URL` (local Postgres or free managed Postgres from Neon / Supabase).
-2. Clone, install, and configure in one command:
+You do **not** need to edit `.env` or generate secrets manually:
+
+1. Create a **Node.js 22** site (or open your app directory) and run:
    ```bash
    git clone https://github.com/rahulmanek/ExitSeal.git .
    npm install
-   npm run setup   # enter DATABASE_URL, type "none" for Redis, auto-generates secrets & builds
-   ```
-3. Set the site's start command to:
-   ```bash
+   npm run build
    npm start
    ```
-   *(Or `node apps/web/.next/standalone/apps/web/server.js` with `HOSTNAME=127.0.0.1 PORT=3000`)*
-4. Visit **`https://your-domain/setup`** in your browser to create your Organization & Owner account in 1 click.
+   *(In CloudPanel or hosting panels with Build/Start fields: Build = `npm install && npm run build`, Start = `npm start`)*
+2. Open **`https://your-domain/setup`** in your browser:
+   - **Step 1:** Paste your PostgreSQL connection string (local Postgres, Neon, or Supabase), choose **1-Process Mode** (no Redis required) or **Redis**, and click **Test & Save** — ExitSeal auto-generates 256-bit security keys into `.env` and runs schema migrations.
+   - **Step 2:** Create your Organization & Owner account. `/setup` automatically locks itself once created.
 
-> Optional shared-host sleep protection: set `EXITSEAL_CRON_SECRET` in `.env` and add a 5-minute panel cron job calling `POST https://your-domain/api/internal/cron` with header `Authorization: Bearer $EXITSEAL_CRON_SECRET`.
+> **Tip:** On shared hosting that sleeps idle Node processes between visits, set `EXITSEAL_CRON_SECRET` in `.env` and add a 5-minute panel cron calling `POST https://your-domain/api/internal/cron` with header `Authorization: Bearer $EXITSEAL_CRON_SECRET`.
 
 ---
 
-## Option B: Dedicated VPS with Redis + PM2 (No Docker)
+## Dedicated VPS Two-Process Mode (Optional — with Redis + PM2)
 
 ```bash
 git clone https://github.com/rahulmanek/ExitSeal.git
 cd ExitSeal
 npm install
-npm run setup         # enter DATABASE_URL and REDIS_URL (e.g. redis://127.0.0.1:6379)
+npm run setup         # interactive CLI option if preferred
 pm2 start ecosystem.config.cjs
 pm2 save
 ```
 
-Open **`https://your-domain/setup`** to finish creating your workspace in the browser.
-
 ---
 
-## Option C: Docker Compose (VPS / Coolify / Dokploy)
+## Docker Compose (Optional — VPS / Coolify / Dokploy)
 
 ```bash
 git clone https://github.com/rahulmanek/ExitSeal.git
 cd ExitSeal
-npm install --omit=dev --ignore-scripts && npx tsx scripts/setup.ts --skip-migrate --skip-build
+npx tsx scripts/setup.ts --skip-migrate --skip-build
 docker compose up -d --build
 ```
 

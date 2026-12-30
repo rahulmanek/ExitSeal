@@ -52,6 +52,15 @@ export function getQueueDispatcher(): QueueDispatcher {
   return sharedDispatcher;
 }
 
+export async function resetRuntimeDispatchers(): Promise<void> {
+  sharedDispatcher = null;
+  if (sharedRedis) {
+    const prev = sharedRedis;
+    sharedRedis = null;
+    await prev.quit().catch(() => prev.disconnect());
+  }
+}
+
 export function extractClientIp(req?: NextRequest | Request): string {
   if (!req) return "127.0.0.1";
   const fwd = req.headers.get("x-forwarded-for");

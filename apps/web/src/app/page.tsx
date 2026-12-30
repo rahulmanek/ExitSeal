@@ -3,6 +3,7 @@ import { eq, or } from "drizzle-orm";
 import {
   adminUsers,
   getDb,
+  isRuntimeEnvConfigured,
   isWorkspaceInitialized,
   listPermissions,
   tenants,
@@ -14,6 +15,10 @@ import type { SessionInfo } from "@/components/types";
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
+  if (!isRuntimeEnvConfigured()) {
+    redirect("/setup");
+  }
+
   let ctx;
   try {
     ctx = await resolveAuthContext();
@@ -23,7 +28,6 @@ export default async function HomePage() {
         redirect("/setup");
       }
     } catch {
-      // Fall through to /login if DB is unmigrated/initializing
       redirect("/setup");
     }
     redirect("/login");

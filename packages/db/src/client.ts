@@ -46,6 +46,19 @@ export async function closeDb(): Promise<void> {
   }
 }
 
+export async function testDatabaseConnection(databaseUrl: string): Promise<void> {
+  const client = new pg.Client({
+    connectionString: databaseUrl,
+    connectionTimeoutMillis: 8_000,
+  });
+  await client.connect();
+  try {
+    await client.query("SELECT 1");
+  } finally {
+    await client.end().catch(() => {});
+  }
+}
+
 /**
  * Executes database operations inside an explicit PostgreSQL transaction
  * tagged with `app.current_tenant_id` for defense-in-depth multi-tenant isolation.
