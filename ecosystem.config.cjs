@@ -49,8 +49,8 @@ module.exports = {
       min_uptime: "5s",
       env: {
         ...sharedEnv,
-        HOSTNAME: "127.0.0.1",
-        PORT: fileEnv.PORT || "3000",
+        HOSTNAME: process.env.HOSTNAME || "127.0.0.1",
+        PORT: process.env.PORT || fileEnv.PORT || "3000",
       },
     },
     {

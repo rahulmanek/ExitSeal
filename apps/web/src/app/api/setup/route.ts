@@ -209,7 +209,6 @@ export async function POST(req: NextRequest) {
           process.env.EXITSEAL_DEPLOYMENT_MODE ?? "multi_tenant",
         EXITSEAL_ENABLE_SANDBOX_TARGETS: "false",
         NEXT_PUBLIC_APP_URL: appUrl,
-        PORT: process.env.PORT ?? "3000",
         ALLOW_INSECURE_LOCAL_COOKIE: appUrl.startsWith("http://")
           ? "true"
           : "false",
