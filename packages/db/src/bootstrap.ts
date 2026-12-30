@@ -1,16 +1,9 @@
 import { eq } from "drizzle-orm";
 import { loadWorkspaceEnv } from "./env-loader";
-import { appendAuditLog } from "./audit-writer";
-import { createTenantAdminUser, provisionTenant } from "./auth-service";
 import { closeDb, getDb } from "./client";
-import { DEFAULT_CONNECTOR_CATALOG } from "./connector-catalog";
 import { runMigrations } from "./migrate";
-import {
-  integrations,
-  tenants,
-  workflowPolicies,
-  type DataRegion,
-} from "./schema";
+import { tenants, type DataRegion } from "./schema";
+import { initializeWorkspace } from "./workspace-setup";
 
 loadWorkspaceEnv();
 
@@ -29,10 +22,6 @@ const VALID_REGIONS = new Set<DataRegion>([
   "on-prem",
 ]);
 
-/**
- * Creates a clean production ExitSeal workspace and initial OWNER account
- * without inserting demo employees, runs, or mock assets.
- */
 async function bootstrapProductionWorkspace() {
   const slug = (
     readFlag("slug") ??
@@ -89,7 +78,7 @@ async function bootstrapProductionWorkspace() {
   await runMigrations(db);
 
   const existing = await db
-    .select({ id: tenants.id, slug: tenants.slug })
+    .select({ id: tenants.id })
     .from(tenants)
     .where(eq(tenants.slug, slug))
     .limit(1);
@@ -101,109 +90,14 @@ async function bootstrapProductionWorkspace() {
     return;
   }
 
-  const tenant = await provisionTenant(db, {
+  const { owner } = await initializeWorkspace(db, {
     slug,
     name: orgName,
     dataRegion,
-    plan: "enterprise",
+    adminEmail,
+    adminName,
+    adminPassword,
     requireAdminMfa,
-  });
-
-  const owner = await createTenantAdminUser(db, {
-    tenantId: tenant.id,
-    email: adminEmail,
-    name: adminName,
-    password: adminPassword,
-    role: "OWNER",
-  });
-
-  await db.insert(workflowPolicies).values([
-    {
-      tenantId: tenant.id,
-      name: "Standard Planned Resignation (9am Local Cutoff)",
-      workflowType: "planned_resignation",
-      isDefault: true,
-      stepsConfig: {
-        cutoffLocalTime: "09:00",
-        holdingPeriodDays: 14,
-        requireManagerApproval: true,
-        requireDualControlForDelete: true,
-        requireHrVerification: false,
-        enabledConnectors: [
-          "entra_id",
-          "google_workspace",
-          "okta",
-          "slack",
-          "github",
-          "zoom",
-          "salesforce",
-          "atlassian",
-          "aws_iam",
-          "onepassword",
-          "intune",
-          "jamf",
-        ],
-        autoWipeDevices: false,
-        autoExportLegalHold: true,
-      },
-    },
-    {
-      tenantId: tenant.id,
-      name: "Emergency Kill-Switch (Immediate Termination)",
-      workflowType: "immediate_termination",
-      isDefault: true,
-      stepsConfig: {
-        cutoffLocalTime: "00:00",
-        holdingPeriodDays: 30,
-        requireManagerApproval: true,
-        requireDualControlForDelete: true,
-        requireHrVerification: false,
-        enabledConnectors: [
-          "entra_id",
-          "google_workspace",
-          "okta",
-          "slack",
-          "github",
-          "aws_iam",
-          "zoom",
-          "onepassword",
-          "intune",
-          "jamf",
-        ],
-        autoWipeDevices: true,
-        autoExportLegalHold: true,
-      },
-    },
-  ]);
-
-  await db.insert(integrations).values(
-    DEFAULT_CONNECTOR_CATALOG.map((c) => ({
-      tenantId: tenant.id,
-      provider: c.provider,
-      displayName: c.displayName,
-      category: c.category,
-      enabled: false,
-      mode: "live" as const,
-      planTier: c.planTier,
-      config: {},
-      capabilities: c.capabilities,
-      lastStatus: "unconfigured" as const,
-    }))
-  );
-
-  await appendAuditLog(db, {
-    tenantId: tenant.id,
-    actorType: "system_worker",
-    actorId: "bootstrap",
-    actorLabel: "system:bootstrap",
-    action: "tenant.bootstrapped",
-    objectType: "tenant",
-    objectId: tenant.id,
-    metadata: {
-      ownerEmail: owner.email,
-      requireAdminMfa,
-      connectorsCatalogCount: DEFAULT_CONNECTOR_CATALOG.length,
-    },
   });
 
   console.log(

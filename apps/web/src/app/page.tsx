@@ -1,6 +1,12 @@
 import { redirect } from "next/navigation";
 import { eq, or } from "drizzle-orm";
-import { adminUsers, getDb, listPermissions, tenants } from "@exitseal/db";
+import {
+  adminUsers,
+  getDb,
+  isWorkspaceInitialized,
+  listPermissions,
+  tenants,
+} from "@exitseal/db";
 import { resolveAuthContext } from "@/lib/server-context";
 import { ExitSealConsole } from "@/components/ExitSealConsole";
 import type { SessionInfo } from "@/components/types";
@@ -12,6 +18,14 @@ export default async function HomePage() {
   try {
     ctx = await resolveAuthContext();
   } catch {
+    try {
+      if (!(await isWorkspaceInitialized(getDb()))) {
+        redirect("/setup");
+      }
+    } catch {
+      // Fall through to /login if DB is unmigrated/initializing
+      redirect("/setup");
+    }
     redirect("/login");
   }
 

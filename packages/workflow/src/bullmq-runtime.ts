@@ -109,21 +109,33 @@ export async function recoverStuckLeasesAndTimers(
 
   // Enqueue any pending tasks whose nextRetryAt / holding timer has elapsed
   const runningRuns = await db
-    .select()
+    .select({ id: offboardingRuns.id, tenantId: offboardingRuns.tenantId })
     .from(offboardingRuns)
     .where(inArray(offboardingRuns.status, ["running", "holding_period"]));
 
-  for (const run of runningRuns) {
-    const tasks = await db
+  if (runningRuns.length > 0) {
+    const runIds = runningRuns.map((r) => r.id);
+    const allTasks = await db
       .select()
       .from(workflowTasks)
-      .where(eq(workflowTasks.runId, run.id));
-    for (const ready of findReadyTasks(tasks)) {
-      await dispatcher.enqueueTask({
-        tenantId: run.tenantId,
-        runId: run.id,
-        taskId: ready.id,
-      });
+      .where(inArray(workflowTasks.runId, runIds));
+
+    const tasksByRun = new Map<string, typeof allTasks>();
+    for (const t of allTasks) {
+      const list = tasksByRun.get(t.runId) ?? [];
+      list.push(t);
+      tasksByRun.set(t.runId, list);
+    }
+
+    for (const run of runningRuns) {
+      const tasks = tasksByRun.get(run.id) ?? [];
+      for (const ready of findReadyTasks(tasks)) {
+        await dispatcher.enqueueTask({
+          tenantId: run.tenantId,
+          runId: run.id,
+          taskId: ready.id,
+        });
+      }
     }
   }
 
@@ -157,6 +169,7 @@ export function startBullMqWorker(options?: {
       connection: workerConn,
       prefix: getBullMqPrefix(),
       concurrency: options?.concurrency ?? 8,
+      drainDelay: 15,
     }
   );
 
@@ -164,11 +177,16 @@ export function startBullMqWorker(options?: {
     console.error(`[worker:${workerId}] Job ${job?.id} (task=${job?.data?.taskId}) failed:`, err);
   });
 
+  const sweepIntervalMs = Math.max(
+    5_000,
+    Number(process.env.WORKER_SWEEP_INTERVAL_MS ?? 60_000)
+  );
   const sweepTimer = setInterval(() => {
     recoverStuckLeasesAndTimers(db, dispatcher).catch((err) => {
       console.error("[worker] Sweeper tick error:", err);
     });
-  }, 10_000);
+  }, sweepIntervalMs);
+  sweepTimer.unref();
 
   const stop = async () => {
     clearInterval(sweepTimer);

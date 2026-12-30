@@ -1,0 +1,70 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: exitseal
+      POSTGRES_USER: exitseal
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-exitseal_change_me}
+    volumes:
+      - exitseal_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U exitseal -d exitseal"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - exitseal_redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${PORT:-3000}:3000"
+    environment:
+      DATABASE_URL: postgres://exitseal:${POSTGRES_PASSWORD:-exitseal_change_me}@postgres:5432/exitseal
+      REDIS_URL: redis://redis:6379
+      BULLMQ_PREFIX: ${BULLMQ_PREFIX:-exitseal}
+      EXITSEAL_MASTER_KEK: ${EXITSEAL_MASTER_KEK:?Set 64-char hex EXITSEAL_MASTER_KEK in .env}
+      EXITSEAL_AUDIT_HMAC_SECRET: ${EXITSEAL_AUDIT_HMAC_SECRET:?Set 64-char hex EXITSEAL_AUDIT_HMAC_SECRET in .env}
+      EXITSEAL_SESSION_SECRET: ${EXITSEAL_SESSION_SECRET:?Set 64-char hex EXITSEAL_SESSION_SECRET in .env}
+      EXITSEAL_DEPLOYMENT_MODE: ${EXITSEAL_DEPLOYMENT_MODE:-multi_tenant}
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://127.0.0.1:3000}
+      ALLOW_INSECURE_LOCAL_COOKIE: ${ALLOW_INSECURE_LOCAL_COOKIE:-false}
+
+  worker:
+    build: .
+    restart: unless-stopped
+    command: ["node", "apps/worker/dist/index.mjs"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://exitseal:${POSTGRES_PASSWORD:-exitseal_change_me}@postgres:5432/exitseal
+      REDIS_URL: redis://redis:6379
+      BULLMQ_PREFIX: ${BULLMQ_PREFIX:-exitseal}
+      WORKER_SWEEP_INTERVAL_MS: ${WORKER_SWEEP_INTERVAL_MS:-60000}
+      EXITSEAL_MASTER_KEK: ${EXITSEAL_MASTER_KEK:?Set 64-char hex EXITSEAL_MASTER_KEK in .env}
+      EXITSEAL_AUDIT_HMAC_SECRET: ${EXITSEAL_AUDIT_HMAC_SECRET:?Set 64-char hex EXITSEAL_AUDIT_HMAC_SECRET in .env}
+      EXITSEAL_SESSION_SECRET: ${EXITSEAL_SESSION_SECRET:?Set 64-char hex EXITSEAL_SESSION_SECRET in .env}
+
+volumes:
+  exitseal_pgdata:
+  exitseal_redis:

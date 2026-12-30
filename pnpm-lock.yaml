@@ -288,10 +288,16 @@ importers:
       ioredis:
         specifier: ^5.6.1
         version: 5.11.1
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
     devDependencies:
       '@types/node':
         specifier: ^22.15.0
         version: 22.20.8
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
       tsx:
         specifier: ^4.23.18
         version: 4.23.18
@@ -346,12 +352,6 @@ importers:
 
   packages/db:
     dependencies:
-      '@electric-sql/pglite':
-        specifier: ^0.6.4
-        version: 0.6.4
-      '@electric-sql/pglite-socket':
-        specifier: ^0.3.5
-        version: 0.3.5(@electric-sql/pglite-age@0.1.4(@electric-sql/pglite@0.6.4))(@electric-sql/pglite-pg_hashids@0.1.4(@electric-sql/pglite@0.6.4))(@electric-sql/pglite-pg_ivm@0.1.4(@electric-sql/pglite@0.6.4))(@electric-sql/pglite-pg_textsearch@0.1.4(@electric-sql/pglite@0.6.4))(@electric-sql/pglite-pg_uuidv7@0.1.4(@electric-sql/pglite@0.6.4))(@electric-sql/pglite-pgtap@0.1.4(@electric-sql/pglite@0.6.4))(@electric-sql/pglite-pgvector@0.2.0(@electric-sql/pglite@0.6.4))(@electric-sql/pglite@0.6.4)
       '@exitseal/crypto':
         specifier: workspace:*
         version: link:../crypto
@@ -362,6 +362,12 @@ importers:
         specifier: ^8.23.1
         version: 8.23.1
     devDependencies:
+      '@electric-sql/pglite':
+        specifier: ^0.6.4
+        version: 0.6.4
+      '@electric-sql/pglite-socket':
+        specifier: ^0.3.5
+        version: 0.3.5(@electric-sql/pglite-age@0.1.4(@electric-sql/pglite@0.6.4))(@electric-sql/pglite-pg_hashids@0.1.4(@electric-sql/pglite@0.6.4))(@electric-sql/pglite-pg_ivm@0.1.4(@electric-sql/pglite@0.6.4))(@electric-sql/pglite-pg_textsearch@0.1.4(@electric-sql/pglite@0.6.4))(@electric-sql/pglite-pg_uuidv7@0.1.4(@electric-sql/pglite@0.6.4))(@electric-sql/pglite-pgtap@0.1.4(@electric-sql/pglite@0.6.4))(@electric-sql/pglite-pgvector@0.2.0(@electric-sql/pglite@0.6.4))(@electric-sql/pglite@0.6.4)
       '@types/pg':
         specifier: ^8.15.0
         version: 8.23.1

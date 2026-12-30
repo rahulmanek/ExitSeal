@@ -26,15 +26,22 @@ const fileEnv = loadDotEnv(path.resolve(__dirname, ".env"));
 const sharedEnv = {
   ...fileEnv,
   NODE_ENV: "production",
+  PG_POOL_MAX: fileEnv.PG_POOL_MAX || "5",
 };
+
+const standaloneServer = path.resolve(
+  __dirname,
+  "apps/web/.next/standalone/apps/web/server.js"
+);
+const useStandalone = fs.existsSync(standaloneServer);
 
 module.exports = {
   apps: [
     {
       name: "exitseal-web",
-      cwd: __dirname,
-      script: "pnpm",
-      args: "start:web",
+      cwd: useStandalone ? path.dirname(standaloneServer) : __dirname,
+      script: useStandalone ? standaloneServer : "./apps/web/node_modules/.bin/next",
+      args: useStandalone ? "" : "start --hostname 127.0.0.1",
       instances: 1,
       exec_mode: "fork",
       autorestart: true,
@@ -42,14 +49,14 @@ module.exports = {
       min_uptime: "5s",
       env: {
         ...sharedEnv,
+        HOSTNAME: "127.0.0.1",
         PORT: fileEnv.PORT || "3000",
       },
     },
     {
       name: "exitseal-worker",
       cwd: __dirname,
-      script: "pnpm",
-      args: "start:worker",
+      script: "./apps/worker/dist/index.mjs",
       instances: 1,
       exec_mode: "fork",
       autorestart: true,

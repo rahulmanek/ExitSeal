@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ShieldCheck, Lock, KeyRound, AlertTriangle, CheckCircle2 } from "lucide-react";
 
@@ -9,6 +9,17 @@ export default function LoginPage() {
   const showDevPresets =
     process.env.NODE_ENV !== "production" ||
     process.env.NEXT_PUBLIC_SHOW_DEV_PRESETS === "true";
+
+  useEffect(() => {
+    fetch("/api/setup")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.needsSetup) {
+          router.replace("/setup");
+        }
+      })
+      .catch(() => {});
+  }, [router]);
   const [email, setEmail] = useState(
     showDevPresets ? "alex.mercer@acmecloud.io" : ""
   );

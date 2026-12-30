@@ -24,8 +24,8 @@ export function getPool(): pg.Pool {
   if (!globalPool) {
     globalPool = new Pool({
       connectionString: getDatabaseUrl(),
-      max: Number(process.env.PG_POOL_MAX ?? 15),
-      idleTimeoutMillis: 30_000,
+      max: Number(process.env.PG_POOL_MAX ?? 5),
+      idleTimeoutMillis: 15_000,
     });
   }
   return globalPool;

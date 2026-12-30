@@ -105,7 +105,7 @@ async function main() {
   }
 
   console.log("[dev-stack] Starting BullMQ durable workflow worker...");
-  children.push(spawnTagged("worker", "pnpm", ["--filter", "@exitseal/worker", "start"], env));
+  children.push(spawnTagged("worker", "pnpm", ["--filter", "@exitseal/worker", "dev"], env));
 
   console.log("[dev-stack] Starting Next.js Admin Console & REST API on :3000...");
   children.push(spawnTagged("web", "pnpm", ["--filter", "@exitseal/web", "dev"], env));

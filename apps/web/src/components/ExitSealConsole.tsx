@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import {
   Activity,
   AlertTriangle,
@@ -15,12 +16,7 @@ import {
   Users,
   Zap,
 } from "lucide-react";
-import { OverviewView, RunsView } from "./OverviewAndRunsView";
-import { ExceptionsAndApprovalsView } from "./ExceptionsAndApprovalsView";
-import { DirectoryView, DiscoveryView } from "./DirectoryAndDiscoveryView";
-import { ConnectorsView } from "./ConnectorsView";
-import { DevicesAndLegalHoldView, AuditAndSecurityView } from "./DevicesLegalAuditView";
-import { InitiateModal } from "./InitiateModal";
+import { OverviewView } from "./OverviewAndRunsView";
 import type {
   ApprovalRow,
   AuditLogRow,
@@ -32,6 +28,33 @@ import type {
   RunRow,
   SessionInfo,
 } from "./types";
+
+const RunsView = dynamic(() =>
+  import("./OverviewAndRunsView").then((m) => m.RunsView)
+);
+const ExceptionsAndApprovalsView = dynamic(() =>
+  import("./ExceptionsAndApprovalsView").then(
+    (m) => m.ExceptionsAndApprovalsView
+  )
+);
+const DirectoryView = dynamic(() =>
+  import("./DirectoryAndDiscoveryView").then((m) => m.DirectoryView)
+);
+const DiscoveryView = dynamic(() =>
+  import("./DirectoryAndDiscoveryView").then((m) => m.DiscoveryView)
+);
+const ConnectorsView = dynamic(() =>
+  import("./ConnectorsView").then((m) => m.ConnectorsView)
+);
+const DevicesAndLegalHoldView = dynamic(() =>
+  import("./DevicesLegalAuditView").then((m) => m.DevicesAndLegalHoldView)
+);
+const AuditAndSecurityView = dynamic(() =>
+  import("./DevicesLegalAuditView").then((m) => m.AuditAndSecurityView)
+);
+const InitiateModal = dynamic(() =>
+  import("./InitiateModal").then((m) => m.InitiateModal)
+);
 
 type TabId =
   | "overview"
@@ -59,6 +82,8 @@ export function ExitSealConsole({ initialSession }: { initialSession: SessionInf
     cleanCompletionRate: 100,
     missedAccessRate: 0,
   });
+  const [recentRuns, setRecentRuns] = useState<RunRow[]>([]);
+  const [recentAudits, setRecentAudits] = useState<AuditLogRow[]>([]);
   const [runs, setRuns] = useState<RunRow[]>([]);
   const [employees, setEmployees] = useState<EmployeeRow[]>([]);
   const [approvals, setApprovals] = useState<ApprovalRow[]>([]);
@@ -72,60 +97,158 @@ export function ExitSealConsole({ initialSession }: { initialSession: SessionInf
   const [showInitiate, setShowInitiate] = useState(false);
   const [toast, setToast] = useState<{ msg: string; isError?: boolean } | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const loadedSlices = useRef<Set<string>>(new Set());
 
   const notify = useCallback((msg: string, isError = false) => {
     setToast({ msg, isError });
     setTimeout(() => setToast(null), 5000);
   }, []);
 
-  const loadAllData = useCallback(async () => {
-    setRefreshing(true);
-    try {
-      const [meRes, dashRes, empRes, runRes, appRes, intRes, discRes, devRes, holdRes, audRes] =
-        await Promise.all([
-          fetch("/api/auth/me"),
-          fetch("/api/v1/dashboard"),
-          fetch("/api/v1/employees"),
-          fetch("/api/v1/runs"),
-          fetch("/api/v1/approvals"),
-          fetch("/api/v1/integrations"),
-          fetch("/api/v1/discovery"),
-          fetch("/api/v1/devices"),
-          fetch("/api/v1/legal-holds"),
-          fetch("/api/v1/audit?limit=100"),
-        ]);
+  const loadDashboard = useCallback(async () => {
+    const dashRes = await fetch("/api/v1/dashboard");
+    if (dashRes.status === 403) {
+      const errBody = await dashRes.json().catch(() => ({}));
+      if (errBody.code === "MFA_ENROLLMENT_REQUIRED") {
+        setTab("audit");
+        notify(
+          "Target workspace enforces Admin TOTP MFA — enroll TOTP MFA below to continue.",
+          true
+        );
+        return false;
+      }
+    }
+    if (dashRes.ok) {
+      const d = await dashRes.json();
+      setMetrics(d.metrics);
+      setRecentRuns(d.recentRuns ?? []);
+      setRecentAudits(d.recentAudits ?? []);
+    }
+    return true;
+  }, [notify]);
 
-      if (meRes.ok) setSession(await meRes.json());
-      if (dashRes.status === 403) {
-        const errBody = await dashRes.json().catch(() => ({}));
-        if (errBody.code === "MFA_ENROLLMENT_REQUIRED") {
-          setTab("audit");
-          notify("Target workspace enforces Admin TOTP MFA — enroll TOTP MFA below to continue.", true);
-          return;
+  const ensureSlice = useCallback(
+    async (
+      key:
+        | "runs"
+        | "employees"
+        | "approvals"
+        | "integrations"
+        | "discovery"
+        | "devices"
+        | "legal-holds"
+        | "audit",
+      force = false
+    ) => {
+      if (!force && loadedSlices.current.has(key)) return;
+      if (key === "runs") {
+        const res = await fetch("/api/v1/runs?limit=50");
+        if (res.ok) {
+          setRuns((await res.json()).runs ?? []);
+          loadedSlices.current.add(key);
+        }
+      } else if (key === "employees") {
+        const res = await fetch("/api/v1/employees");
+        if (res.ok) {
+          setEmployees((await res.json()).employees ?? []);
+          loadedSlices.current.add(key);
+        }
+      } else if (key === "approvals") {
+        const res = await fetch("/api/v1/approvals");
+        if (res.ok) {
+          setApprovals((await res.json()).approvals ?? []);
+          loadedSlices.current.add(key);
+        }
+      } else if (key === "integrations") {
+        const res = await fetch("/api/v1/integrations");
+        if (res.ok) {
+          setIntegrations((await res.json()).integrations ?? []);
+          loadedSlices.current.add(key);
+        }
+      } else if (key === "discovery") {
+        const res = await fetch("/api/v1/discovery");
+        if (res.ok) {
+          setAssets((await res.json()).assets ?? []);
+          loadedSlices.current.add(key);
+        }
+      } else if (key === "devices") {
+        const res = await fetch("/api/v1/devices");
+        if (res.ok) {
+          setDevices((await res.json()).devices ?? []);
+          loadedSlices.current.add(key);
+        }
+      } else if (key === "legal-holds") {
+        const res = await fetch("/api/v1/legal-holds");
+        if (res.ok) {
+          setLegalHolds((await res.json()).legalHolds ?? []);
+          loadedSlices.current.add(key);
+        }
+      } else if (key === "audit") {
+        const res = await fetch("/api/v1/audit?limit=100");
+        if (res.ok) {
+          setAuditLogs((await res.json()).auditLogs ?? []);
+          loadedSlices.current.add(key);
         }
       }
-      if (dashRes.ok) {
-        const d = await dashRes.json();
-        setMetrics(d.metrics);
+    },
+    []
+  );
+
+  const loadTabSlices = useCallback(
+    async (targetTab: TabId, force = false) => {
+      setRefreshing(true);
+      try {
+        if (force || targetTab === "overview") {
+          const ok = await loadDashboard();
+          if (!ok) return;
+        }
+        if (targetTab === "runs") {
+          await ensureSlice("runs", force);
+        } else if (targetTab === "exceptions") {
+          await Promise.all([
+            ensureSlice("runs", force),
+            ensureSlice("approvals", force),
+          ]);
+        } else if (targetTab === "directory") {
+          await ensureSlice("employees", force);
+        } else if (targetTab === "connectors") {
+          await ensureSlice("integrations", force);
+        } else if (targetTab === "discovery") {
+          await ensureSlice("discovery", force);
+        } else if (targetTab === "devices") {
+          await Promise.all([
+            ensureSlice("devices", force),
+            ensureSlice("legal-holds", force),
+            ensureSlice("employees", false),
+          ]);
+        } else if (targetTab === "audit") {
+          await ensureSlice("audit", force);
+        }
+      } finally {
+        setRefreshing(false);
       }
-      if (empRes.ok) setEmployees((await empRes.json()).employees ?? []);
-      if (runRes.ok) setRuns((await runRes.json()).runs ?? []);
-      if (appRes.ok) setApprovals((await appRes.json()).approvals ?? []);
-      if (intRes.ok) setIntegrations((await intRes.json()).integrations ?? []);
-      if (discRes.ok) setAssets((await discRes.json()).assets ?? []);
-      if (devRes.ok) setDevices((await devRes.json()).devices ?? []);
-      if (holdRes.ok) setLegalHolds((await holdRes.json()).legalHolds ?? []);
-      if (audRes.ok) setAuditLogs((await audRes.json()).auditLogs ?? []);
-    } finally {
-      setRefreshing(false);
-    }
-  }, []);
+    },
+    [ensureSlice, loadDashboard]
+  );
+
+  const refreshActive = useCallback(async () => {
+    loadedSlices.current.clear();
+    await loadTabSlices(tab, true);
+  }, [loadTabSlices, tab]);
 
   useEffect(() => {
-    loadAllData();
-  }, [loadAllData]);
+    void loadTabSlices(tab, false);
+  }, [tab, loadTabSlices]);
+
+  async function openInitiateModal(empId?: string) {
+    setInitiateEmpId(empId);
+    setShowInitiate(true);
+    if (!loadedSlices.current.has("employees")) {
+      await ensureSlice("employees", false);
+    }
+  }
 
   async function switchTenant(targetTenantId: string) {
+    setRefreshing(true);
     try {
       const res = await fetch("/api/auth/switch-tenant", {
         method: "POST",
@@ -134,10 +257,15 @@ export function ExitSealConsole({ initialSession }: { initialSession: SessionInf
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Failed to switch workspace");
+      const meRes = await fetch("/api/auth/me");
+      if (meRes.ok) setSession(await meRes.json());
+      loadedSlices.current.clear();
       notify(`Switched workspace to ${data.activeTenantName}`);
-      await loadAllData();
+      await loadTabSlices(tab, true);
     } catch (err) {
       notify(err instanceof Error ? err.message : "Switch failed", true);
+    } finally {
+      setRefreshing(false);
     }
   }
 
@@ -146,9 +274,19 @@ export function ExitSealConsole({ initialSession }: { initialSession: SessionInf
     window.location.href = "/login";
   }
 
-  const navItems: Array<{ id: TabId; label: string; icon: React.ComponentType<{ className?: string }>; badge?: number }> = [
+  const navItems: Array<{
+    id: TabId;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    badge?: number;
+  }> = [
     { id: "overview", label: "Overview", icon: LayoutDashboard },
-    { id: "runs", label: "Workflow Runs & DAG", icon: Activity, badge: metrics.activeRuns || undefined },
+    {
+      id: "runs",
+      label: "Workflow Runs & DAG",
+      icon: Activity,
+      badge: metrics.activeRuns || undefined,
+    },
     {
       id: "exceptions",
       label: "Exceptions & Approvals",
@@ -207,10 +345,7 @@ export function ExitSealConsole({ initialSession }: { initialSession: SessionInf
 
         <div className="flex items-center gap-3">
           <button
-            onClick={() => {
-              setInitiateEmpId(employees[0]?.id);
-              setShowInitiate(true);
-            }}
+            onClick={() => openInitiateModal(employees[0]?.id)}
             className="rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-3.5 py-1.5 text-xs font-semibold flex items-center gap-1.5"
           >
             <Zap className="w-3.5 h-3.5" />
@@ -218,7 +353,7 @@ export function ExitSealConsole({ initialSession }: { initialSession: SessionInf
           </button>
 
           <button
-            onClick={loadAllData}
+            onClick={refreshActive}
             className="rounded-lg border border-slate-800 hover:bg-slate-800 p-1.5 text-slate-400 hover:text-white"
             title="Refresh state"
           >
@@ -291,8 +426,8 @@ export function ExitSealConsole({ initialSession }: { initialSession: SessionInf
           {tab === "overview" && (
             <OverviewView
               metrics={metrics}
-              recentRuns={runs.slice(0, 6)}
-              recentAudits={auditLogs.slice(0, 8)}
+              recentRuns={recentRuns}
+              recentAudits={recentAudits}
               onSelectRun={(id) => {
                 setSelectedRunId(id);
                 setTab("runs");
@@ -314,7 +449,7 @@ export function ExitSealConsole({ initialSession }: { initialSession: SessionInf
             <ExceptionsAndApprovalsView
               runs={runs}
               approvals={approvals}
-              onRefresh={loadAllData}
+              onRefresh={refreshActive}
               onNotify={notify}
             />
           )}
@@ -323,10 +458,9 @@ export function ExitSealConsole({ initialSession }: { initialSession: SessionInf
             <DirectoryView
               employees={employees}
               onInitiateForEmployee={(empId) => {
-                setInitiateEmpId(empId);
-                setShowInitiate(true);
+                void openInitiateModal(empId);
               }}
-              onRefresh={loadAllData}
+              onRefresh={refreshActive}
               onNotify={notify}
             />
           )}
@@ -334,7 +468,7 @@ export function ExitSealConsole({ initialSession }: { initialSession: SessionInf
           {tab === "connectors" && (
             <ConnectorsView
               integrations={integrations}
-              onRefresh={loadAllData}
+              onRefresh={refreshActive}
               onNotify={notify}
             />
           )}
@@ -342,7 +476,7 @@ export function ExitSealConsole({ initialSession }: { initialSession: SessionInf
           {tab === "discovery" && (
             <DiscoveryView
               assets={assets}
-              onRefresh={loadAllData}
+              onRefresh={refreshActive}
               onNotify={notify}
             />
           )}
@@ -352,7 +486,7 @@ export function ExitSealConsole({ initialSession }: { initialSession: SessionInf
               devices={devices}
               legalHolds={legalHolds}
               employees={employees}
-              onRefresh={loadAllData}
+              onRefresh={refreshActive}
               onNotify={notify}
             />
           )}
@@ -361,7 +495,7 @@ export function ExitSealConsole({ initialSession }: { initialSession: SessionInf
             <AuditAndSecurityView
               session={session}
               auditLogs={auditLogs}
-              onRefresh={loadAllData}
+              onRefresh={refreshActive}
               onNotify={notify}
             />
           )}
@@ -374,7 +508,7 @@ export function ExitSealConsole({ initialSession }: { initialSession: SessionInf
           breakGlassEnabled={session.activeTenant.breakGlassEnabled}
           initialEmployeeId={initiateEmpId}
           onClose={() => setShowInitiate(false)}
-          onInitiated={loadAllData}
+          onInitiated={refreshActive}
           onNotify={notify}
         />
       )}

@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import {
   approvalRequests,
@@ -21,27 +21,58 @@ export async function GET(req: NextRequest) {
     const ctx = await requireAuthorized(req, "runs:read");
     const db = getDb();
     const tid = ctx.activeTenantId;
+    const limitParam = Number(req.nextUrl.searchParams.get("limit") ?? 50);
+    const limit = Number.isFinite(limitParam)
+      ? Math.min(Math.max(1, limitParam), 200)
+      : 50;
 
-    const [runs, emps, tasks, approvals, residuals] = await Promise.all([
-      db
-        .select()
-        .from(offboardingRuns)
-        .where(eq(offboardingRuns.tenantId, tid))
-        .orderBy(desc(offboardingRuns.createdAt)),
-      db.select().from(employees).where(eq(employees.tenantId, tid)),
-      db.select().from(workflowTasks).where(eq(workflowTasks.tenantId, tid)),
-      db.select().from(approvalRequests).where(eq(approvalRequests.tenantId, tid)),
-      db.select().from(residualAccessChecks).where(eq(residualAccessChecks.tenantId, tid)),
+    const runs = await db
+      .select()
+      .from(offboardingRuns)
+      .where(eq(offboardingRuns.tenantId, tid))
+      .orderBy(desc(offboardingRuns.createdAt))
+      .limit(limit);
+
+    if (runs.length === 0) {
+      return NextResponse.json({ runs: [] });
+    }
+
+    const runIds = runs.map((r) => r.id);
+    const empIds = Array.from(new Set(runs.map((r) => r.employeeId)));
+
+    const [emps, tasks, approvals, residuals] = await Promise.all([
+      db.select().from(employees).where(inArray(employees.id, empIds)),
+      db.select().from(workflowTasks).where(inArray(workflowTasks.runId, runIds)),
+      db.select().from(approvalRequests).where(inArray(approvalRequests.runId, runIds)),
+      db.select().from(residualAccessChecks).where(inArray(residualAccessChecks.runId, runIds)),
     ]);
 
     const empMap = new Map(emps.map((e) => [e.id, e]));
+    const taskMap = new Map<string, typeof tasks>();
+    for (const t of tasks) {
+      const list = taskMap.get(t.runId) ?? [];
+      list.push(t);
+      taskMap.set(t.runId, list);
+    }
+    const approvalMap = new Map<string, typeof approvals>();
+    for (const a of approvals) {
+      const list = approvalMap.get(a.runId) ?? [];
+      list.push(a);
+      approvalMap.set(a.runId, list);
+    }
+    const residualMap = new Map<string, typeof residuals>();
+    for (const c of residuals) {
+      const list = residualMap.get(c.runId) ?? [];
+      list.push(c);
+      residualMap.set(c.runId, list);
+    }
 
     const enriched = runs.map((r) => ({
       ...r,
       employee: empMap.get(r.employeeId) ?? null,
-      tasks: tasks.filter((t) => t.runId === r.id),
-      approvals: approvals.filter((a) => a.runId === r.id),
-      residualChecks: residuals.filter((c) => c.runId === r.id),
+      tasks: taskMap.get(r.id) ?? [],
+      approvals: approvalMap.get(r.id) ?? [],
+      residualChecks: residualMap.get(r.id) ?? [],
     }));
 
     return NextResponse.json({ runs: enriched });

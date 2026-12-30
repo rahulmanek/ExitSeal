@@ -6,3 +6,4 @@ export * from "./rbac";
 export * from "./auth-service";
 export * from "./env-loader";
 export * from "./connector-catalog";
+export * from "./workspace-setup";

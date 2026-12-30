@@ -1,0 +1,8 @@
+node_modules
+apps/web/.next
+apps/worker/dist
+data
+.env
+.env.local
+.git
+*.tsbuildinfo
