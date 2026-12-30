@@ -14,7 +14,7 @@ This document evaluates the *Automated Offboarding Platform: Founder's Research 
    - **Decision**: Deliver the **complete advanced V1**—incorporating core + differentiating + enterprise workflow capabilities (including Mover, LOA Freeze, Rehire Snapshot Restore, Legal Hold, MDM, Shadow SaaS Discovery, OAuth Revocation, Shared Account Rotation, Dual Control, Risk Scoring, Timezone Scheduling, REST API, and CLI) without artificially stripping features.
 3. **Unified Codebase vs. Serverless Split**:
    - Page 11 suggests Next.js on Vercel for unified front+back, while Page 12 introduces a separate Express API, Temporal workers, and Redis/BullMQ. Serverless runtimes cannot sustain persistent workflow workers or connection pools cleanly, and splitting auth across NextAuth + Express risks session drift.
-   - **Decision**: Build a unified **TypeScript pnpm monorepo** (`apps/web`, `apps/worker`, `packages/*`) where Next.js 16 serves the Admin Console and `/api/v1/*` REST API under one unified Auth/RBAC/Audit boundary, and `apps/worker` executes durable background orchestration.
+   - **Decision**: Build a unified **TypeScript npm monorepo** (`apps/web`, `apps/worker`, `packages/*`) where Next.js 16 serves the Admin Console and `/api/v1/*` REST API under one unified Auth/RBAC/Audit boundary, and `apps/worker` executes durable background orchestration.
 
 ### 1.2 Real-World API Constraints & Anti-Mock Guarantees
 No connector ever fakes success or silently ignores an unsupported API:

@@ -9,10 +9,10 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@exitseal/connectors": "workspace:*",
-    "@exitseal/crypto": "workspace:*",
-    "@exitseal/db": "workspace:*",
-    "@exitseal/workflow": "workspace:*",
+    "@exitseal/connectors": "*",
+    "@exitseal/crypto": "*",
+    "@exitseal/db": "*",
+    "@exitseal/workflow": "*",
     "drizzle-orm": "^0.45.4",
     "ioredis": "^5.6.1",
     "lucide-react": "^0.511.0",

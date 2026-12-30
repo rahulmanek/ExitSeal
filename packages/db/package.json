@@ -33,7 +33,7 @@
     "seed": "tsx src/seed.ts"
   },
   "dependencies": {
-    "@exitseal/crypto": "workspace:*",
+    "@exitseal/crypto": "*",
     "drizzle-orm": "^0.45.4",
     "pg": "^8.23.1"
   },

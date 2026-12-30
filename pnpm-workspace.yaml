@@ -1,8 +1,0 @@
-packages:
-  - "apps/*"
-  - "packages/*"
-allowBuilds:
-  esbuild: true
-  msgpackr-extract: true
-minimumReleaseAgeExclude:
-  - tsx@4.23.18

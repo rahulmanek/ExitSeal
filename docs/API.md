@@ -28,10 +28,10 @@
 export EXITSEAL_API_URL=http://127.0.0.1:3000
 export EXITSEAL_API_KEY=es_live_...
 
-pnpm cli -- health
-pnpm cli -- employees list
-pnpm cli -- run trigger --employee-id <uuid> --type immediate_termination --delegate manager@company.io
-pnpm cli -- audit verify
-pnpm cli -- audit certificate <runId>
-pnpm cli -- discovery-scan
+npm run cli -- health
+npm run cli -- employees list
+npm run cli -- run trigger --employee-id <uuid> --type immediate_termination --delegate manager@company.io
+npm run cli -- audit verify
+npm run cli -- audit certificate <runId>
+npm run cli -- discovery-scan
 ```

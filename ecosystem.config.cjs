@@ -40,7 +40,7 @@ module.exports = {
     {
       name: "exitseal-web",
       cwd: useStandalone ? path.dirname(standaloneServer) : __dirname,
-      script: useStandalone ? standaloneServer : "./apps/web/node_modules/.bin/next",
+      script: useStandalone ? standaloneServer : "./node_modules/.bin/next",
       args: useStandalone ? "" : "start --hostname 127.0.0.1",
       instances: 1,
       exec_mode: "fork",
