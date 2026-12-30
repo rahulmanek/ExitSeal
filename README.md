@@ -2,61 +2,61 @@
 
 **ExitSeal** is a lightweight, production-grade, multi-tenant employee exit and lifecycle automation platform built to eliminate orphaned accounts, automate data handoffs, discover shadow SaaS and OAuth grants, enforce dual-control safeguards, manage endpoint MDM lock/wipe and legal holds, and emit cryptographically verifiable audit trails.
 
-## Architecture & Efficiency
+## Two Runtime Modes (Same Codebase)
 
-- **Next.js 16 Standalone Server (`apps/web`)**: Minimal server trace (`~45 MB`) with lazy-loaded admin tabs and O(1) SQL aggregate dashboard queries.
-- **Pre-Bundled Node 22 Worker (`apps/worker`)**: Single ESM bundle (`node dist/index.mjs`) with zero TypeScript/compiler overhead in production RAM, batched lease recovery, and BullMQ Redis queues.
-- **PostgreSQL 15+ & Redis 7+**: Multi-tenant isolation, AES-256-GCM per-tenant DEKs, RFC 6238 TOTP MFA, CIDR IP allowlists, and HMAC-SHA256 hash-chained audit logs.
-
----
-
-## Option A: 1-Command Docker Compose (Fastest — Ideal for VPS / Coolify / Dokploy)
-
-Runs **Web + Worker + PostgreSQL 16 + Redis 7** in isolated Alpine containers:
-
-```bash
-git clone https://github.com/rahulmanek/ExitSeal.git
-cd ExitSeal
-pnpm setup --skip-migrate --skip-build   # auto-generates .env secrets (or set manually)
-docker compose up -d --build
-```
-
-Then open **`https://your-domain/setup`** (or `http://127.0.0.1:3000/setup`) to create your workspace and Owner account in the browser — migrations run automatically on first visit.
+1. **1-Process Mode (Shared Node.js Hosting / CloudPanel — No Redis, No Docker)**
+   - Runs as a single Node.js website (`pnpm start:web` or `node apps/web/.next/standalone/apps/web/server.js`) with an embedded background queue & sweeper inside the web server.
+   - Needs only **Node 22 + 1 PostgreSQL database** (local Postgres or external Neon/Supabase).
+2. **Distributed 2-Process Mode (High-Scale SaaS / VPS / Docker)**
+   - Runs `exitseal-web` + `exitseal-worker` backed by **Redis 7 + BullMQ** whenever `REDIS_URL` is configured.
 
 ---
 
-## Option B: Direct VPS / Node.js Hosting (PM2 / Custom Panel / Bare Linux)
+## Option A: CloudPanel / Shared Node.js Hosting (Simplest — No Docker, No Redis)
 
-### Requirements
-- **Node.js** `>= 22.0.0` + **pnpm** `12.x`
-- **PostgreSQL** `15+` (or `16+`)
-- **Redis** `7+` (`maxmemory-policy noeviction` recommended)
+1. Create a **Node.js 22** site in CloudPanel (or cPanel Node.js App) pointing to this folder, and get a PostgreSQL `DATABASE_URL` (local Postgres or free managed Postgres from Neon / Supabase).
+2. Clone & run setup:
+   ```bash
+   git clone https://github.com/rahulmanek/ExitSeal.git .
+   pnpm install --frozen-lockfile --prod=false
+   pnpm setup    # enter DATABASE_URL, type "none" for Redis, auto-generates secrets & builds
+   ```
+3. Set the site's start command in CloudPanel / your panel to:
+   ```bash
+   pnpm start:web
+   ```
+   *(Or `node apps/web/.next/standalone/apps/web/server.js` with `HOSTNAME=127.0.0.1 PORT=3000`)*
+4. Visit **`https://your-domain/setup`** in your browser to create your Organization & Owner account in 1 click.
 
-### 2-Minute Setup
+> Optional shared-host sleep protection: set `EXITSEAL_CRON_SECRET` in `.env` and add a 5-minute panel cron job calling `POST https://your-domain/api/internal/cron` with header `Authorization: Bearer $EXITSEAL_CRON_SECRET`.
+
+---
+
+## Option B: Dedicated VPS with Redis + PM2 (No Docker)
 
 ```bash
 git clone https://github.com/rahulmanek/ExitSeal.git
 cd ExitSeal
 pnpm install --frozen-lockfile --prod=false
-pnpm setup        # interactively writes .env with random 256-bit secrets, migrates & builds
+pnpm setup            # enter DATABASE_URL and REDIS_URL (e.g. redis://127.0.0.1:6379)
 pm2 start ecosystem.config.cjs
 pm2 save
 ```
 
-Open **`https://your-domain/setup`** in your browser to finish creating your Organization & Owner account via the **First-Run Web Setup Wizard** (zero manual CLI flags needed; `/setup` automatically locks once created).
+Open **`https://your-domain/setup`** to finish creating your workspace in the browser.
 
-> Prefer scripted headless setup instead of `/setup`? Run:
-> ```bash
-> pnpm db:bootstrap -- --slug my-org --name "My Org" --email admin@myorg.com --password "StrongPassword123!"
-> ```
+---
 
-### Reverse Proxy (Nginx / Caddy / Hosting Panel)
-
-Point your HTTPS site to `http://127.0.0.1:3000` (ExitSeal binds strictly to loopback by default). Never expose ports `3000`, `5432`, or `6379` publicly. Health check:
+## Option C: Docker Compose (VPS / Coolify / Dokploy)
 
 ```bash
-curl -s http://127.0.0.1:3000/api/health
+git clone https://github.com/rahulmanek/ExitSeal.git
+cd ExitSeal
+pnpm setup --skip-migrate --skip-build
+docker compose up -d --build
 ```
+
+Open **`https://your-domain/setup`** (or `http://127.0.0.1:3000/setup`).
 
 ---
 
@@ -70,7 +70,7 @@ pnpm install
 pnpm dev
 ```
 
-Run verification suite:
+Verification suite:
 
 ```bash
 pnpm typecheck

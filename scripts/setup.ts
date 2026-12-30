@@ -60,11 +60,13 @@ async function main() {
         ? existing.get("DATABASE_URL")!
         : "postgres://exitseal:exitseal@127.0.0.1:5432/exitseal"
     );
-    const redisUrl = await promptWithDefault(
+    const redisInput = await promptWithDefault(
       rl,
-      "Redis REDIS_URL",
-      existing.get("REDIS_URL") ?? "redis://127.0.0.1:6379"
+      "Redis REDIS_URL (or 'none' for 1-process CloudPanel/Shared Hosting mode)",
+      existing.get("REDIS_URL") ?? "none"
     );
+    const useInProcess = !redisInput || redisInput.toLowerCase() === "none";
+    const redisUrl = useInProcess ? "" : redisInput;
     const appUrl = await promptWithDefault(
       rl,
       "Public App URL",
@@ -95,6 +97,8 @@ async function main() {
       `PG_POOL_MAX=${existing.get("PG_POOL_MAX") ?? "5"}`,
       "",
       `REDIS_URL=${redisUrl}`,
+      `EXITSEAL_QUEUE_MODE=${useInProcess ? "inprocess" : "bullmq"}`,
+      `EXITSEAL_EMBEDDED_WORKER=${useInProcess ? "true" : "false"}`,
       `BULLMQ_PREFIX=${existing.get("BULLMQ_PREFIX") ?? "exitseal"}`,
       `WORKER_SWEEP_INTERVAL_MS=${existing.get("WORKER_SWEEP_INTERVAL_MS") ?? "60000"}`,
       "",
@@ -132,7 +136,11 @@ async function main() {
     }
 
     console.log("\n✓ ExitSeal setup complete!");
-    console.log("  1. Start services: `pm2 start ecosystem.config.cjs`");
+    if (useInProcess) {
+      console.log("  1. Start single-process server: `pnpm start:web`");
+    } else {
+      console.log("  1. Start services: `pm2 start ecosystem.config.cjs`");
+    }
     console.log(`  2. Open ${appUrl}/setup in your browser to create your Admin account.`);
   } finally {
     rl?.close();

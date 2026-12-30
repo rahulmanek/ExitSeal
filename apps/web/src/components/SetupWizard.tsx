@@ -24,7 +24,11 @@ export function SetupWizard({ requiresSetupToken }: { requiresSetupToken: boolea
   const [password, setPassword] = useState("");
   const [requireMfa, setRequireMfa] = useState(true);
   const [setupToken, setSetupToken] = useState("");
-  const [health, setHealth] = useState<{ dbReady: boolean; redisReady: boolean } | null>(null);
+  const [health, setHealth] = useState<{
+    dbReady: boolean;
+    redisReady: boolean;
+    queueMode: string;
+  } | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -36,10 +40,14 @@ export function SetupWizard({ requiresSetupToken }: { requiresSetupToken: boolea
           router.replace("/login");
           return;
         }
-        setHealth({ dbReady: Boolean(d.dbReady), redisReady: Boolean(d.redisReady) });
+        setHealth({
+          dbReady: Boolean(d.dbReady),
+          redisReady: Boolean(d.redisReady),
+          queueMode: d.queueMode ?? "in-process",
+        });
       })
       .catch(() => {
-        setHealth({ dbReady: false, redisReady: false });
+        setHealth({ dbReady: false, redisReady: false, queueMode: "in-process" });
       });
   }, [router]);
 
@@ -107,7 +115,7 @@ export function SetupWizard({ requiresSetupToken }: { requiresSetupToken: boolea
                 }`}
               >
                 <CheckCircle2 className="w-3 h-3" />
-                Redis
+                {health.queueMode === "in-process" ? "1-Process" : "Redis"}
               </span>
             </div>
           )}

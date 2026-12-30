@@ -6,7 +6,7 @@ import {
   isWorkspaceInitialized,
 } from "@exitseal/db";
 import { runMigrations } from "@exitseal/db/migrate";
-import { getRedis, jsonError } from "@/lib/server-context";
+import { getRedis, isRedisConfigured, jsonError } from "@/lib/server-context";
 
 let migrationPromise: Promise<void> | null = null;
 
@@ -26,17 +26,22 @@ export async function GET() {
     await ensureSchemaMigrated();
     const initialized = await isWorkspaceInitialized(db);
 
-    let redisReady = false;
-    try {
-      redisReady = (await getRedis().ping()) === "PONG";
-    } catch {
-      redisReady = false;
+    const redisEnabled = isRedisConfigured();
+    let redisReady = !redisEnabled;
+    if (redisEnabled) {
+      try {
+        const redis = getRedis();
+        redisReady = redis ? (await redis.ping()) === "PONG" : false;
+      } catch {
+        redisReady = false;
+      }
     }
 
     return NextResponse.json({
       needsSetup: !initialized,
       dbReady: true,
       redisReady,
+      queueMode: redisEnabled ? "bullmq-redis" : "in-process",
       requiresSetupToken: Boolean(process.env.EXITSEAL_SETUP_TOKEN),
     });
   } catch (err) {

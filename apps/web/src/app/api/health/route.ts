@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { sql } from "drizzle-orm";
 import { getDb } from "@exitseal/db";
-import { getRedis } from "@/lib/server-context";
+import { getRedis, isRedisConfigured } from "@/lib/server-context";
 
 export async function GET() {
   let dbOk = false;
-  let redisOk = false;
+  const redisEnabled = isRedisConfigured();
+  let redisOk = !redisEnabled;
 
   try {
     await getDb().execute(sql`SELECT 1`);
@@ -14,11 +15,13 @@ export async function GET() {
     dbOk = false;
   }
 
-  try {
-    const pong = await getRedis().ping();
-    redisOk = pong === "PONG";
-  } catch {
-    redisOk = false;
+  if (redisEnabled) {
+    try {
+      const redis = getRedis();
+      redisOk = redis ? (await redis.ping()) === "PONG" : false;
+    } catch {
+      redisOk = false;
+    }
   }
 
   const healthy = dbOk && redisOk;
@@ -26,7 +29,11 @@ export async function GET() {
     {
       status: healthy ? "ok" : "degraded",
       service: "exitseal-web",
-      checks: { postgres: dbOk, redis: redisOk },
+      queueMode: redisEnabled ? "bullmq-redis" : "in-process",
+      checks: {
+        postgres: dbOk,
+        redis: redisEnabled ? redisOk : "not_required",
+      },
       deploymentMode:
         process.env.EXITSEAL_DEPLOYMENT_MODE ??
         process.env.OFFBOARD_DEPLOYMENT_MODE ??
